@@ -864,11 +864,13 @@ function restore(text){
   V.draft=null;draw();toast(n?`Backup loaded: ${n} day${n>1?'s':''} added`:'Nothing new in that backup');
 }
 const saveAs=f=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
+// a new week drops today's swap
+const unpicked=()=>{if(doc('d-'+today()).pick)put('d-'+today(),{pick:''});memo=null};
 const marked=()=>{S.backup=Date.now();keep();draw()};
 const act={
   suset(b){su={...su,[b.f]:b.f==='days'?+b.v:b.v};draw()},
   sudone(){const o=doc('plan'),was=first?null:{preset:plan().preset,days:plan().days,eq:o.eq,lvl:o.lvl,unit:plan().unit,bunit:plan().bunit,prev:o.prev||{days:[]}},n={eq:su.eq,lvl:su.lvl,unit:su.unit,bunit:su.bunit,preset:su.days};
-    put('plan',{...n,days:week(su.days,n),...(was&&{prev:{preset:was.preset,days:was.days}})});V.su=0;V.sel=null;if(!was){memo=null;const c=current();if(c.rest)V.sel=plan().days[0].id}V.draft=null;V.skip=[];memo=null;shown='';go('today');toast('Your week is ready',was&&(()=>{put('plan',was);draw()}))},
+    put('plan',{...n,days:week(su.days,n),...(was&&{prev:{preset:was.preset,days:was.days}})});V.su=0;unpicked();if(!was&&current().rest)put('d-'+today(),{date:today(),pick:plan().days[0].id});V.draft=null;V.skip=[];memo=null;shown='';go('today');toast('Your week is ready',was&&(()=>{put('plan',was);draw()}))},
   suopen(){const p=plan();su={days:p.preset,lvl:p.lvl,eq:p.eq,unit:p.unit,bunit:p.bunit};V.su=1;draw()},suno(){V.su=0;draw()},
   async install(){const a=ask;if(!a)return;ask=null;a.prompt();const c=await a.userChoice.catch(()=>0);if(c?.outcome==='accepted')V.inst=1;draw()},
   stset(b){V.st={...V.st,[b.f]:b.f==='min'?+b.v:b.f==='knee'?b.v==='true':b.v,n:0};draw()},
@@ -931,8 +933,8 @@ const act={
   metric(b){V.metric=b.v;draw()},all(){V.all=!V.all;draw()},
   pick(b){V.pick=b.v;V.all=false;draw();scrollTo(0,0)},
   bw(){const v=num($('bw').value);if(!(v>20&&v<900)){toast('Enter your weight in '+BU());return}document.activeElement?.blur();put('d-'+today(),{date:today(),bw:binn(v)});draw();toast('Body weight saved')},
-  preset(b){const o=plan();put('plan',{preset:+b.v,days:week(+b.v),prev:{preset:o.preset,days:o.days}});V.sel=null;draw();toast('Week changed',()=>{put('plan',{preset:o.preset,days:o.days,prev:o.prev||{days:[]}});draw()})},
-  prevweek(){const o=plan();put('plan',{preset:o.prev.preset,days:o.prev.days,prev:{preset:o.preset,days:o.days}});V.sel=null;draw();toast('Your previous week is back')},
+  preset(b){const o=plan();put('plan',{preset:+b.v,days:week(+b.v),prev:{preset:o.preset,days:o.days}});unpicked();draw();toast('Week changed',()=>{put('plan',{preset:o.preset,days:o.days,prev:o.prev||{days:[]}});draw()})},
+  prevweek(){const o=plan();put('plan',{preset:o.prev.preset,days:o.prev.days,prev:{preset:o.preset,days:o.days}});unpicked();draw();toast('Your previous week is back')},
   up(b){editDays(d=>{const x=d[b.d].ex;x.splice(b.x-1,0,x.splice(b.x,1)[0])})},
   rmalt(b){editDays(d=>d[b.d].ex[b.x].alt.splice(b.q,1),'Variation removed')},
   shuffle(b){const k='d-'+today(),n=doc(k).shuf?.[b.v]||0;put(k,{date:today(),shuf:{[b.v]:n+1}});V.skip=[];memo=null;draw();toast('New mix picked',()=>{put(k,{shuf:{[b.v]:n}});memo=null;draw()})},
