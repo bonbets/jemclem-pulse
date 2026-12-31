@@ -51,8 +51,8 @@ a{color:var(--link)}
 .twist{background:light-dark(#fff3c4,#3b3310);border-radius:10px;padding:12px 14px;margin:12px 0 4px}
 .weigh{border-top:1px solid var(--line)}
 .show{padding-block:0 18px!important}.move{display:block;width:calc(100% + 32px);margin:0 -16px 14px;padding:0;border:0;border-radius:0;overflow:hidden;background:#111}
-.move i{display:block;width:min(100%,270px);aspect-ratio:3/2;margin:0 auto;background:0 50%/200% 100%;animation:mv 2.4s steps(1) infinite}.move.off i,.move.still i{animation:none}.move.still i{background-position:100% 50%}@keyframes mv{0%{background-position:0 50%}50%{background-position:100% 50%}}
-@media(prefers-reduced-motion:reduce){.move i{animation:none;width:100%;aspect-ratio:3/1;background-size:100% 100%}}
+.move i{display:block;width:min(100%,270px);aspect-ratio:3/2;margin:0 auto;background:0 50%/200% 100%}.move b{display:block;width:100%;height:100%;background:100% 50%/200% 100%;opacity:0;animation:mv 2.8s linear infinite}.move .m4{animation:m4a 2.8s steps(1) infinite}.move .m4 b{background-position:0 50%;animation:m4b 2.8s steps(1) infinite}.move.off i,.move.still i,.move.off i b,.move.still i b{animation:none}.move.still i{background-position:100% 50%}@keyframes mv{0%,38%{opacity:0}48%,88%{opacity:1}98%,to{opacity:0}}@keyframes m4a{0%{background-position:0 50%}40%,90%{background-position:100% 50%}}@keyframes m4b{0%{opacity:0;background-position:0 50%}30%{opacity:1;background-position:0 50%}38%{opacity:1;background-position:100% 50%}46%{opacity:0;background-position:100% 50%}80%{opacity:1;background-position:100% 50%}88%{opacity:1;background-position:0 50%}96%{opacity:0;background-position:0 50%}}
+@media(prefers-reduced-motion:reduce){.move i,.move .m4{animation:none;width:100%;aspect-ratio:3/1;background-size:100% 100%}.move i b{display:none}}
 .works{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:center;margin-top:16px}.works .soft{display:block;margin-top:4px}.fig{width:100%;display:block}
 .two{display:flex;gap:10px}.btn{flex:1;display:grid;place-items:center;min-height:52px;border-radius:10px;font-weight:600;font-size:17px;background:var(--fill);color:var(--ink);text-decoration:none;position:relative}.btn:first-child{background:var(--blue);color:#fff}
 .swap select{position:absolute;inset:0;opacity:0;height:100%}.swap:focus-within{outline:3px solid var(--sun)}
@@ -310,6 +310,9 @@ const BU=()=>plan().bunit,bout=k=>Math.round((BU()==='lb'?k*LB:k)*10)/10,binn=v=
 const tf=s=>s>=120?Math.round(s/6)/10+' min':s+' sec';
 const wt=(k,e)=>k?out(k)+' '+U():e?.bar?'Bar only':'Body weight';
 const sides=v=>{let x=(+v||0)/2;if(x<=0)return'Just the bar, no plates.';const o=[];PL.forEach(q=>{if(x>=q-.01){o.push(q);x-=q}});while(x>=15){o.unshift(15);x-=15}return x>.01?'Your plates go up in steps of 5 lb in total.':`On each side: ${o.join(' + ')} lb. Then the clip.`};
+// Moving picture: these have two extra in-between frames in img/<id>-mid.jpg, the rest fade between their two photos.
+const MID=new Set('ankles armcirc bridge calf cat chestm climber curl dbwrist decm elbowcirc hang hipflex legcurl legext legpress lpcalf ohcable ohtri preacher pushdown revpd revpush rolls row sbi seatham seatside sfore shrug smincl tilt wallreach wrist'.split(' '));
+const mov=e=>`<i class="${MID.has(e.id)?'m4':''}" style="background-image:url(${e.pic})"><b style="background-image:url(${MID.has(e.id)?`img/${e.id}-mid.jpg`:e.pic})"></b></i>`;
 const E=id=>{const c=plan().custom[id],a=LIB[id];return a?{id,...a,inc:U()==='lb'?a.lb:a.kg,timed:!!a.timed,pic:'img/'+id+'.jpg'}:c?{id,name:c.name,mus:c.mus,sec:[],inc:U()==='lb'?5:2.5,timed:!!c.timed}:{id,name:'Removed exercise',mus:'Core',sec:[],inc:2.5}};
 const link=v=>v.startsWith('w:')?'https://www.youtube.com/watch?v='+v.slice(2):YT+v;
 const more=e=>'https://www.youtube.com/results?search_query='+encodeURIComponent('how to '+e.name+' form shorts');
@@ -531,7 +534,7 @@ stretch(){
 <section style="padding-top:0"><h2>Today’s mix</h2><div class="stg">${x.got.map(e=>`<span><i style="background-image:url(${e.pic})"></i>${esc(e.name)}</span>`).join('')}</div><button data-a="stmix" style="width:100%;margin-top:16px">Give me a different mix</button></section>`}
   const s=f.q[f.i],e=E(s.id),n=f.got.indexOf(s.id)+1,rest=Math.max(1,Math.round((f.left+f.q.slice(f.i+1).reduce((a,x)=>a+x.s,0))/60));
   return`<section class="flow ${s.pre?'pre':''}"><div class="row"><span class="grow">${n} of ${f.got.length}</span><span>${rest} min left</span></div><div class="goal"><b style="width:${n/f.got.length*100}%"></b></div>
-<div class="move ${!s.pre&&!e.dyn?'still':''} ${f.pause?'off':''}"><i style="background-image:url(${e.pic})"></i></div>
+<div class="move ${!s.pre&&!e.dyn?'still':''} ${f.pause?'off':''}">${mov(e)}</div>
 <h1>${esc(e.name)}</h1><p class="sidel">${s.side?(s.side===1?'First side':'Now the other side'):e.dyn?'Keep moving gently':'Hold'}</p><p>${esc(s.pre?e.steps[0]:e.steps[1])}</p>
 <p class="soft" style="margin-top:12px">${f.pause?'Paused':s.pre?'Get ready':e.dyn?'Go':'Hold and breathe'}</p><div class="sclock" id="sclock" role="timer" aria-live="off">${Math.floor(f.left/60)}:${pad(f.left%60)}</div>
 <div class="nr"><button data-a="stback" ${f.i?'':'disabled'}>Back</button><button class="go" style="min-height:52px" data-a="stpause">${f.pause?'Carry on':'Pause'}</button><button data-a="stskip">Skip</button></div><button class="plain" data-a="stfin" style="width:100%;margin-top:14px">Finish now</button></section>`},
@@ -570,7 +573,7 @@ ex(id){
   const hasW=!e.timed&&(e.inc||done.some(x=>x.w)),alt=can&&!['Stretch'].includes(e.mus)&&instead(id,day);
   return`<section class="hero exh"><button class="plain" data-a="go" data-v="today">‹ Today</button>${date!==t?`<p>Logging for ${esc(nice(date))}. <button class="plain" style="text-decoration:underline" data-a="date" data-v="">Back to today</button></p>`:''}
 <h1>${esc(e.name)}</h1><p>${l?`Last time: ${esc(say(e,l.sets))}`:goal(e,it)}</p>${it.mix?`<p>In for ${esc(E(it.mix).name.toLowerCase())}, which was tough last time.</p>`:''}</section>
-<section class="show" style="padding-bottom:0!important">${e.pic?`<button class="move ${id==='plank'?'still':''}" style="margin-bottom:0" data-a="hold" aria-label="Pause or play the ${esc(e.name)} movement"><i style="background-image:url(${e.pic})"></i></button>`:''}</section>
+<section class="show" style="padding-bottom:0!important">${e.pic?`<button class="move ${id==='plank'?'still':''}" style="margin-bottom:0" data-a="hold" aria-label="Pause or play the ${esc(e.name)} movement">${mov(e)}</button>`:''}</section>
 <section class="log"><div class="lh"><h2>${V.edit!=null?`Edit set ${i+1}`:full?'All sets done':`Set ${i+1} of ${Math.max(it.sets,i+1)}`}</h2>${e.timed||!form?'':`<label for="t">Aim</label><select id="t">${[...new Set([5,6,8,10,12,15,18,20,25,30,+V.draft.t||it.lo])].sort((a,b)=>a-b).map(x=>`<option value="${x}" ${x===(+V.draft.t||it.lo)?'selected':''}>${x} reps</option>`).join('')}</select>`}</div>
 ${full&&date===t?(nx?`<button class="go" data-a="open" data-v="${esc(nx.id)}">Next: ${esc(E(nx.id).name)}</button>`:`<button class="go" data-a="go" data-v="today">See how you did</button>`):''}
 ${form?`<div class="pair ${hasW?'':'one'}">${hasW?st('w',V.draft.w,e.bar?`Plates, ${U()} in total`:`${e.db&&!/goblet|sumo|overhead/i.test(e.name)?'':'Weight in '}${U()}${e.db&&!/goblet|sumo|overhead/i.test(e.name)?', each dumbbell':''}`,'Less weight','More weight',e.inc):''}${st('r',V.draft.r,e.min?'Minutes':e.timed?'Seconds':'Reps you did','Fewer','More',e.timed&&!e.min?5:1)}</div>${hasW&&e.bar&&U()==='lb'?`<p class="soft" id="sides" style="margin-top:6px">${sides(V.draft.w)}</p>`:''}
