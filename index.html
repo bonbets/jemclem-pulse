@@ -79,6 +79,7 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 .sum .huge{margin-bottom:4px}.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}.tiles div{background:var(--fill);border-radius:12px;padding:12px 10px;font-size:15px;line-height:1.25}.tiles b{display:block;font:700 30px/1.1 "Barlow Condensed",sans-serif;white-space:nowrap}.hero .tiles div{background:#ffffff24}
 .best{display:flex;align-items:center;gap:12px;margin-top:10px;line-height:1.25;font-weight:600}.best .th{flex:none}.best small{display:block;font-weight:500}.best .cup{color:var(--sun)}.hero .short{background:#ffffff24;color:#fff;border:0;min-height:44px;margin-top:10px;font-size:16px}label{display:block;font-weight:600;font-size:15px}
 .sets{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.ask{margin-top:12px;padding:14px;border-radius:12px;background:light-dark(#fff3c4,#3b3310)}.ask .two{margin-top:12px}.ask .two>*{flex:1;width:auto;margin:0}.chg{padding:10px 12px;margin-top:12px;border-radius:12px;background:light-dark(#fff3c4,#3b3310);line-height:1.25}.chg .row,.chg p{font-size:16px}.chg button,.tip.row>button{flex:none}
 .tip{background:light-dark(#fff3c4,#3b3310);padding-block:16px!important}
 .seek{padding-block:18px 8px!important}.seek h1{margin-bottom:12px}#q{-webkit-appearance:none;appearance:none;min-height:56px;font-size:19px;border:2px solid var(--mid);padding:0 14px}#q::-webkit-search-cancel-button{display:none}
 .tiles2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tiles2 button{padding:0;border:0;overflow:hidden;background:var(--fill);text-align:left;font-size:18px}.tiles2 i{display:block;aspect-ratio:3/2;background:100% 50%/200% 100% no-repeat}.tiles2 b{display:block;padding:8px 12px 10px;font-weight:600}
@@ -405,7 +406,7 @@ function suggest(e,it,h){
 }
 
 // ---- view state
-let V={sel:null,date:null,draft:null,edit:null,pick:null,metric:'top',skip:[],tried:[],more:0,timer:0,st:{place:'home',min:20,knee:false,n:0},flow:null,adding:null,all:false,op:{},ed:null,fq:'',fg:'',fy:0,xt:null};
+let V={sel:null,date:null,draft:null,edit:null,pick:null,metric:'top',ask:'',skip:[],tried:[],more:0,timer:0,st:{place:'home',min:20,knee:false,n:0},flow:null,adding:null,all:false,op:{},ed:null,fq:'',fg:'',fy:0,xt:null};
 let toastT,undo=null;
 const route=()=>{const h=location.hash.slice(1);return h.startsWith('ex-')?['ex',h.slice(3)]:h.startsWith('look-')?['look',h.slice(5)]:h.startsWith('plan-')?['plan',h.slice(5)]:[['find','progress','plan','stretch','switch','help'].includes(h)?h:'today']};
 const go=h=>{if(location.hash.slice(1)===h)draw();else location.hash=h};
@@ -544,6 +545,13 @@ function twist(day){
   return[`Slow it down: take 3 seconds to lower every rep of ${a}.`,`Hold for one second at the hardest point of every ${a} rep.`,`Last set of ${z}: drop the weight by a quarter and keep going until your form slips.`,`Call your shot: before each set of ${m}, say how many reps you will get.`,`Quiet weights: no clanking and no bouncing on any rep of ${a}.`,`Finish with a brisk 10-minute walk.`,`Beat the clock: start each set of ${z} the moment you hear the beep.`,`Perfect ten: on your lightest set of ${a}, make 10 reps look exactly the same.`][(h>>>8)%8];
 }
 const nset=(it)=>setsOn(it.id,today()).length;
+// what was changed in today's workout, so a stray tap can be put right at any time of the day
+const wasIn=(day,x)=>{const o=doc('d-'+today()),sw=o.swap?.[day.id]?.[x.slot];if(x.slot==null||sw!==x.id)return'';
+  const d=dayOf(day.id),w=o.was?.[day.id]?.[x.slot]||(d&&at(today(),{['d-'+today()]:{...o,swap:{}}},()=>picks(d,today())).find(q=>q.slot===x.slot)?.id)||'';
+  return w&&w!==x.id&&known(w)&&!avoid(w)&&!day.ex.some(q=>q.id===w)?w:''};
+const changed=day=>{const o=doc('d-'+today());return[...day.ex.map(x=>({x,id:wasIn(day,x)})).filter(c=>c.id).map(({x,id})=>({id,d:day.id,s:x.slot,now:x.id})),
+  ...Object.entries(o.left||{}).filter(([i,l])=>l&&l.d===day.id&&plan().avoid[i]&&known(i)).map(([id,l])=>({id,d:l.d,s:l.s,gone:1}))]};
+const backBtn=c=>`<button data-a="putback" data-v="${esc(c.id)}" data-w="${esc(c.d)}" data-s="${esc(c.s)}" aria-label="Put ${esc(E(c.id).name)} back">Put it back</button>`;
 const order=day=>{const a=day.ex.filter(x=>nset(x)<x.sets);return[...a.filter(x=>!V.skip.includes(x.id)),...V.skip.map(i=>a.find(x=>x.id===i)).filter(Boolean)]};
 
 function plate(mid,sub,topT,botT){
@@ -661,6 +669,7 @@ let ask=null,su={days:3,lvl:'new',eq:'gym',unit:'lb',bunit:'kg'};
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;if(!typing())draw()});
 addEventListener('appinstalled',()=>{ask=null;V.inst=1;draw()});
 const getIt=()=>!SOLO||!AND||APP||V.inst?'':`<section class="tip" id="get"><h3>Put Pulse on your phone</h3>${ask?'<p style="margin:4px 0 10px">It gets its own icon and works without internet.</p><button class="go" data-a="install">Install</button>':'<p style="margin-top:4px">In Chrome, tap the three dots at the top right, then <b>Add to Home screen</b>, then <b>Install</b>.</p>'}</section>`;
+const outTip=id=>`<section class="tip row"><p class="grow">You left this one out because it hurts.</p><button data-a="putback" data-v="${esc(id)}">Bring it back</button></section>`;
 const view={
 setup(){
   const seg=(k,L)=>`<div class="seg" style="margin:8px 0 22px">${L.map(([v,n])=>`<button data-a="suset" data-f="${k}" data-v="${v}" aria-pressed="${String(su[k])===String(v)}">${n}</button>`).join('')}</div>`;
@@ -673,7 +682,7 @@ look(id){
   if(!known(id))return view.find();
   const e=E(id),H=hist(id),l=H[H.length-1];
   return`<section class="hero exh"><button class="plain" data-a="found">‹ Find</button><h1>${esc(e.name)}</h1>${l?`<p>Last time: ${esc(say(e,l.sets))}</p>`:''}</section>
-${e.pic?`<section class="show" style="padding-bottom:0!important"><button class="move ${id==='plank'?'still':''}" style="margin-bottom:0" data-a="hold" aria-label="Pause or play the ${esc(e.name)} movement">${mov(e)}</button></section>`:''}
+${plan().avoid[id]?outTip(id):''}${e.pic?`<section class="show" style="padding-bottom:0!important"><button class="move ${id==='plank'?'still':''}" style="margin-bottom:0" data-a="hold" aria-label="Pause or play the ${esc(e.name)} movement">${mov(e)}</button></section>`:''}
 <section class="show" style="padding-top:16px!important"><div id="player"></div><div class="two">${e.vid?`<a class="btn" ${SOLO?`data-a="play" data-v="${e.vid}"`:''} target="_blank" rel="noopener" href="${link(e.vid)}">Watch the video</a>`:`<a class="btn" target="_blank" rel="noopener" href="${esc(more(e))}">Find a video</a>`}</div>
 <div class="works">${figure(e)}<p><b>${e.mus==='Stretch'?'Loosens you up':'Works the '+esc(e.part||PN[e.mus])}</b>${e.sec.length?`<span class="soft">Also ${esc(and(e.sec.map(x=>PN[x].replace(/ \(.*/,''))))}</span>`:''}</p></div>${e.steps?`<details><summary>Read the 3 steps</summary><ol>${e.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></details>`:''}
 <button data-a="attempt" data-v="${esc(id)}" style="width:100%;margin-top:14px">Do this one today</button></section>`},
@@ -714,9 +723,10 @@ ${step(4,'Rest, then go again','A timer starts by itself and tells you when to g
 <section style="padding-top:0"><h2>The four pages</h2><div class="list">${tab('today','Today','Your workout for the day')}${tab('find','Find','Look up any exercise')}${tab('progress','Progress','Your graphs, bests and body weight')}${tab('plan','Plan','Your week, settings and backup')}</div></section>
 <section class="folds" style="padding-top:0"><h2 style="margin-bottom:12px">I want to…</h2>
 ${view.switch?q('sw','Train something else today','<p>On Today, tap <b>Do something else</b> and pick a body part. Your next days move to fit.</p><p>Changed your mind? Tap it again and pick <b>Back to today’s plan</b>.</p>'+to('today','Open Today')):''}
-${q('busy','Use a different machine','<p>Open the exercise. Before your first set, tap <b>Machine busy?</b> to swap it.</p><p>To choose one yourself, tap <b>Pick a different exercise</b> further down.</p>')}
+${q('busy','Use a different machine','<p>Open the exercise. Before your first set, tap <b>Machine busy?</b>, then <b>Yes, swap</b>.</p><p>To choose one yourself, tap <b>Pick a different exercise</b> further down.</p>')}
+${q('undo','Undo a tap I didn’t mean','<p>Tap <b>Undo</b> at the bottom of the screen.</p><p>If it is gone, open Today. An exercise you swapped or left out today is above the list, with a <b>Put it back</b> button.</p>'+to('today','Open Today'))}
 ${q('short','Do a shorter workout','<p>On Today, tap <b>Short on time?</b> to keep only the main lifts.</p><p>To stop early, tap <b>Finish for today</b>. What you logged is saved.</p>'+to('today','Open Today'))}
-${q('hurt','Stop doing one that hurts','<p>Stop right away. At the bottom of that exercise, tap <b>This hurts, leave it out</b>.</p><p>You can bring it back later in Plan, under Settings.</p>')}
+${q('hurt','Stop doing one that hurts','<p>Stop right away. At the bottom of that exercise, tap <b>This hurts, leave it out</b>, then <b>Yes, leave it out</b>.</p><p>You can bring it back later in Plan, under Settings, or from its page in Find.</p>')}
 ${q('fix','Fix a set I logged wrong','<p>Open the exercise and tap the set under the Log button. Change it, then tap <b>Save set</b>.</p>')}
 ${q('miss','Catch up after missed days','<p>You don’t need to do anything. Pulse picks the muscles that have waited longest.</p>')}
 ${q('look','Try another exercise','<p>In Find, tap a picture or type a word like “back”. Then tap <b>Do this one today</b>.</p>'+to('find','Open Find'))}
@@ -752,7 +762,7 @@ today(){
     return d?`<button data-a="go" data-v="${now?'today':'plan-'+esc(d.id)}" ${now?'aria-current="date"':''} class="${now?'now':''}" aria-label="${w}, ${esc(d.name)}${y?', done':''}"><b>${w}</b><span class="d">${esc({Shoulders:'Delts'}[d.name.split(' ')[0]]||d.name.split(' ')[0].slice(0,6))}</span><span class="ok">${y?'Done':'&nbsp;'}</span></button>`:`<button disabled class="rest ${now?'now':''}"><b>${w}</b><span class="d">${s<t?'–':'Rest'}</span></button>`}).join('');
   const due=SOLO&&S.changed&&Date.now()-(S.backup||0)>7*864e5&&allDays().length>=2?`<section class="tip row"><p class="grow">${S.backup?'Your last backup is over a week old.':'You have not saved a backup yet.'}</p><button data-a="save">Back up</button></section>`:'';
   const hi=p.eq&&!dates().some(d=>Object.values(doc('d-'+d).logs||{}).some(l=>l.sets?.length))?'<section class="tip row"><p class="grow"><b>New here?</b> See how it works.</p><button data-a="go" data-v="help">Show me</button></section>':'';
-  return h+hi+getIt()+due+`<section class="week" aria-label="This week">${wk}</section>${stCard()}<section style="padding-top:8px"><div class="row"><h2 class="grow">${rest&&!fin?'Next: ':''}${esc(day.name)}</h2><span class="soft">${fin} of ${n} done</span></div>${tw&&fin<n&&!sess&&!o4(day,t)&&(!rest||fin)?`<p class="twist"><b>Today’s twist.</b> ${esc(tw)}</p>`:''}<div class="list">${day.ex.map((it,ix)=>{const kd=x=>{const q=E(x.id);return lift(q)?'Lift':q.mus==='Cardio'?'Easy cardio':'Stretch'},f1=day.ex.findIndex(x=>lift(E(x.id))),kx=(x,i)=>i<f1?'Warm up':kd(x),hd=!day.easy&&f1>0&&(!ix||kx(it,ix)!==kx(day.ex[ix-1],ix-1))?`<h3 class="gh">${kx(it,ix)}</h3>`:'';const e=E(it.id),c=nset(it),H=hist(it.id).filter(x=>x.date<t),l=H[H.length-1],y=c>=it.sets;
+  return h+hi+getIt()+due+`<section class="week" aria-label="This week">${wk}</section>${stCard()}<section style="padding-top:8px"><div class="row"><h2 class="grow">${rest&&!fin?'Next: ':''}${esc(day.name)}</h2><span class="soft">${fin} of ${n} done</span></div>${tw&&fin<n&&!sess&&!o4(day,t)&&(!rest||fin)?`<p class="twist"><b>Today’s twist.</b> ${esc(tw)}</p>`:''}${rest&&!fin?'':changed(day).map(c=>`<div class="chg row"><span class="th" ${E(c.id).pic?`style="background-image:url(${E(c.id).pic})"`:''}></span><p class="grow"><b>${esc(E(c.id).name)}</b><br>${c.gone?'Left out because it hurts':`Swapped for ${esc(E(c.now).name.toLowerCase())}`}</p>${backBtn(c)}</div>`).join('')}<div class="list">${day.ex.map((it,ix)=>{const kd=x=>{const q=E(x.id);return lift(q)?'Lift':q.mus==='Cardio'?'Easy cardio':'Stretch'},f1=day.ex.findIndex(x=>lift(E(x.id))),kx=(x,i)=>i<f1?'Warm up':kd(x),hd=!day.easy&&f1>0&&(!ix||kx(it,ix)!==kx(day.ex[ix-1],ix-1))?`<h3 class="gh">${kx(it,ix)}</h3>`:'';const e=E(it.id),c=nset(it),H=hist(it.id).filter(x=>x.date<t),l=H[H.length-1],y=c>=it.sets;
     return hd+`<button class="item" data-a="open" data-v="${esc(it.id)}">${e.pic?`<span class="th" style="background-image:url(${e.pic})">${c?`<span class="tick ${y?'y':''}">${y?'✓':c}</span>`:''}</span>`:`<span class="th tick ${y?'y':''}">${y?'✓':c||''}</span>`}<span class="t">${esc(e.name)}<span>${c?'Today '+esc(say(e,setsOn(it.id,t))):l?'Last '+esc(say(e,l.sets)):goal(e,it)}</span></span><span class="v">${l?(e.timed?tf(top(e,l.sets)):top(e,l.sets)?esc(wt(top(e,l.sets))):''):''}</span></button>`}).join('')}</div>${day.ex.some(x=>pool(x).length>1&&!nset(x))?`<button data-a="shuffle" data-v="${esc(day.id)}" style="width:100%;margin-top:16px">Surprise me with a different mix</button>`:''}${(X=>X.length?`<h3 class="gh">Extra today</h3><div class="list">${X.map(([i])=>{const e=E(i);return`<button class="item" data-a="attempt" data-v="${esc(i)}"><span class="th" ${e.pic?`style="background-image:url(${e.pic})"`:''}></span><span class="t">${esc(e.name)}<span>Today ${esc(say(e,setsOn(i,t)))}</span></span></button>`}).join('')}</div>`:'')(Object.entries(o.logs||{}).filter(([i,l])=>l.sets?.length&&known(i)&&!day.ex.some(x=>x.id===i)))}</section>${weigh}`},
 
 ex(id){
@@ -763,9 +773,10 @@ ex(id){
   const kk=e.min?60:1,i=V.edit??done.length,full=done.length>=it.sets&&V.edit==null,nx=day&&order(day).find(x=>x.id!==id),can=date===t&&!done.length&&it.slot!=null;
   const form=!full||V.more===id+date,why=`${date===t&&!done.length&&day?.ex.find(x=>lift(E(x.id)))?.id===id&&primer(e,s)?`<p style="margin-bottom:8px"><b>${esc(primer(e,s))}</b></p>`:''}<p>${l?`<b>Aim for ${esc(target(e,s))}.</b> `:''}${esc(s.why)}</p>`;
   const st=(f,v,lb,neg,pos,d)=>`<div><label for="${f}">${lb}</label><div class="step"><button data-a="bump" data-f="${f}" data-v="${-d}" aria-label="${neg}">−</button><input id="${f}" inputmode="${f==='w'?'decimal':'numeric'}" autocomplete="off" ${f==='w'?'placeholder="0"':''} value="${esc(v)}"><button data-a="bump" data-f="${f}" data-v="${d}" aria-label="${pos}">+</button></div></div>`;
-  const hasW=!e.timed&&(e.inc||done.some(x=>x.w)),alt=can&&!['Stretch'].includes(e.mus)&&instead(id,day);
+  const hasW=!e.timed&&(e.inc||done.some(x=>x.w)),alt=can&&!['Stretch'].includes(e.mus)&&instead(id,day),inst=date===t&&day&&it.slot!=null&&day.ex.includes(it)&&wasIn(day,it);
   return`<section class="hero exh">${xt?`<button class="plain" data-a="look" data-v="${esc(id)}">‹ Back</button>`:`<button class="plain" data-a="go" data-v="today">‹ Today</button>`}${date!==t?`<p>Logging for ${esc(nice(date))}. <button class="plain" style="text-decoration:underline" data-a="date" data-v="">Back to today</button></p>`:''}
 <h1>${esc(e.name)}</h1><p>${l?`Last time: ${esc(say(e,l.sets))}`:goal(e,it)}</p>${it.mix?`<p>In for ${esc(E(it.mix).name.toLowerCase())}, which was tough last time.</p>`:''}</section>
+${inst?`<section class="tip row"><p class="grow">In place of <b>${esc(E(inst).name.toLowerCase())}</b> today.</p>${backBtn({id:inst,d:day.id,s:it.slot})}</section>`:''}${date===t&&p.avoid[id]?outTip(id):''}
 <section class="show" style="padding-bottom:0!important">${e.pic?`<button class="move ${id==='plank'?'still':''}" style="margin-bottom:0" data-a="hold" aria-label="Pause or play the ${esc(e.name)} movement">${mov(e)}</button>`:''}</section>
 <section class="log"><div class="lh"><h2>${V.edit!=null?`Edit set ${i+1}`:full?'All sets done':`Set ${i+1} of ${Math.max(it.sets,i+1)}`}</h2>${e.timed||!form?'':`<label for="t">Aim</label><select id="t">${[...new Set([5,6,8,10,12,15,18,20,25,30,+V.draft.t||it.lo])].sort((a,b)=>a-b).map(x=>`<option value="${x}" ${x===(+V.draft.t||it.lo)?'selected':''}>${x} reps</option>`).join('')}</select>`}</div>
 ${full&&date===t?(xt?`<button class="go" data-a="go" data-v="find">Find another one</button>`:nx?`<button class="go" data-a="open" data-v="${esc(nx.id)}">Next: ${esc(E(nx.id).name)}</button>`:`<button class="go" data-a="go" data-v="today">See how you did</button>`):''}
@@ -774,9 +785,10 @@ ${form?`<div class="pair ${hasW?'':'one'}">${hasW?st('w',V.draft.w,e.bar?`Plates
 <div class="sets" aria-label="Sets done. Tap one to change it.">${done.map((x,j)=>`<button data-a="edit" data-v="${j}" aria-pressed="${V.edit===j}" aria-label="Set ${j+1}, change">${e.timed?tf(x.r):esc(wt(x.w,e))+' × '+x.r+(x.t&&x.r<x.t?` of ${+x.t}`:'')}</button>`).join('')}</div>
 ${done.length&&isLeg(e)?`<div style="margin-top:14px"><h3>How did it feel?</h3><div class="seg" style="margin-top:8px">${[['ok','Fine'],['hard','Hard work'],['hurt',p.eq?'It hurt':'Knee hurt']].map(([k,n])=>`<button data-a="feel" data-v="${k}" aria-pressed="${doc('d-'+date).logs?.[id]?.feel===k}">${n}</button>`).join('')}</div>${doc('d-'+date).logs?.[id]?.feel==='hurt'?`<p style="margin-top:10px"><b>Stop this one for today.</b> ${SQUAT.includes(id)?'I will leave squats out of your next leg day, then try them again gently.':'Next time I will go lighter or pick something else.'}${hurts()>=3?(p.eq?' Something':' Your knee')+' has hurt in several workouts this month, so please see a doctor or physio before doing more leg work.':''}</p>`:''}</div>`:''}</section>
 ${done.length?'':`<section class="tip">${why}</section>`}
-<section class="show" style="padding-top:16px!important"><div id="player"></div><div class="two">${e.vid?`<a class="btn" ${SOLO?`data-a="play" data-v="${e.vid}"`:''} target="_blank" rel="noopener" href="${link(e.vid)}">Watch the video</a>`:`<a class="btn" target="_blank" rel="noopener" href="${esc(more(e))}">Find a video</a>`}${alt?`<button class="btn" data-a="busy" data-v="${esc(alt)}" data-w="${esc(day.id)}" data-s="${it.slot}">Machine busy?</button>`:''}</div>
+<section class="show" style="padding-top:16px!important"><div id="player"></div><div class="two">${e.vid?`<a class="btn" ${SOLO?`data-a="play" data-v="${e.vid}"`:''} target="_blank" rel="noopener" href="${link(e.vid)}">Watch the video</a>`:`<a class="btn" target="_blank" rel="noopener" href="${esc(more(e))}">Find a video</a>`}${alt?`<button class="btn" data-a="ask" data-v="busy" aria-expanded="${V.ask==='busy'}">Machine busy?</button>`:''}</div>
+${alt&&V.ask==='busy'?`<div class="ask" id="ask"><div class="row">${E(alt).pic?`<span class="th" style="background-image:url(${E(alt).pic})"></span>`:''}<p class="grow">Do <b>${esc(E(alt).name.toLowerCase())}</b> instead, just for today?</p></div><div class="two"><button data-a="ask" data-v="">No, keep this</button><button class="go" data-a="busy" data-v="${esc(alt)}" data-w="${esc(day.id)}" data-s="${it.slot}">Yes, swap</button></div></div>`:''}
 <div class="works">${figure(e)}<p><b>${e.mus==='Stretch'?'Loosens you up':'Works the '+esc(e.part||PN[e.mus])}</b>${e.sec.length?`<span class="soft">Also ${esc(and(e.sec.map(x=>PN[x].replace(/ \(.*/,''))))}</span>`:''}</p></div>${e.steps?`<details><summary>Read the 3 steps</summary><ol>${e.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></details>`:''}
-${can?`<label class="btn swap" style="margin-top:12px">Pick a different exercise<select id="swap" data-w="${esc(day.id)}" data-s="${it.slot}" aria-label="Swap ${esc(e.name)} for today"><option value="">Swap for today…</option>${[...Object.keys(LIB),...Object.keys(p.custom)].filter(q=>E(q).mus===e.mus&&!avoid(q)&&!day.ex.some(x=>x.id===q)).map(q=>`<option value="${esc(q)}">${esc(E(q).name)}</option>`).join('')}</select></label>`:''}${date===t&&canPlan()&&!avoid(id)?`<button class="plain" style="margin-top:6px" data-a="hurt" data-v="${esc(id)}" data-w="${it.slot??''}">This hurts, leave it out</button>`:''}</section>
+${can?`<label class="btn swap" style="margin-top:12px">Pick a different exercise<select id="swap" data-w="${esc(day.id)}" data-s="${it.slot}" aria-label="Swap ${esc(e.name)} for today"><option value="">Swap for today…</option>${[...Object.keys(LIB),...Object.keys(p.custom)].filter(q=>E(q).mus===e.mus&&!avoid(q)&&!day.ex.some(x=>x.id===q)).map(q=>`<option value="${esc(q)}">${esc(E(q).name)}</option>`).join('')}</select></label>`:''}${date===t&&canPlan()&&!avoid(id)?`<button class="plain" style="margin-top:6px" data-a="ask" data-v="hurt" aria-expanded="${V.ask==='hurt'}">This hurts, leave it out</button>${V.ask==='hurt'?`<div class="ask" id="ask"><p>Leave <b>${esc(e.name.toLowerCase())}</b> out of all your workouts from now on?</p><div class="two"><button data-a="ask" data-v="">No, keep this</button><button class="go" data-a="hurt" data-v="${esc(id)}" data-w="${it.slot??''}">Yes, leave it out</button></div></div>`:''}`:''}</section>
 ${strFor(e).length?`<section style="padding-top:0"><h2>Stretch for this</h2><div class="list">${strFor(e).map(E).map(q=>`<button class="item" data-a="open" data-v="${q.id}"><span class="th" style="background-image:url(${q.pic})"></span><span class="t">${esc(q.name)}<span>30 seconds, after your workout</span></span></button>`).join('')}</div></section>`:''}
 <section style="padding-top:0">${H.length?`<h2>Your progress</h2>${prog(e,H)}`:''}${past(e,H)}</section>`},
 
@@ -887,7 +899,7 @@ const typing=()=>/INPUT|SELECT/.test(document.activeElement?.tagName)&&$('app').
 function softDraw(){memo=null;if(typing())stale=true;else draw()}
 document.addEventListener('toggle',e=>{const k=e.target.dataset?.k;if(k)V.op[k]=e.target.open},true);
 document.addEventListener('focusout',()=>setTimeout(()=>{if(stale&&!typing())draw()},400));
-function toast(m,u){clearTimeout(toastT);undo=u||null;V.toast=m;float();toastT=setTimeout(()=>{V.toast=null;undo=null;float()},6000)}
+function toast(m,u){clearTimeout(toastT);undo=u||null;V.toast=m;float();toastT=setTimeout(()=>{V.toast=null;undo=null;float()},u?12000:6000)}
 let fl='',tk0=0;
 function float(){
   const s=Math.ceil((V.timer-Date.now())/1000);let h='';cues(s);
@@ -932,6 +944,10 @@ const saveAs=f=>{const a=document.createElement('a');a.href=URL.createObjectURL(
 // a new week drops today's swap
 const unpicked=()=>{if(doc('d-'+today()).pick)put('d-'+today(),{pick:''});memo=null};
 const marked=()=>{S.backup=Date.now();keep();draw()};
+// swap one of today's exercises, remembering the one it stands in for
+function swapTo(b,n,msg){const k='d-'+today(),from=route()[1],o=doc(k),was=o.swap?.[b.w]?.[b.s]||'',tr=V.tried;V.ask='';V.tried=[...tr,from];
+  put(k,{date:today(),swap:{[b.w]:{[b.s]:n}},...(!o.was?.[b.w]?.[b.s]&&{was:{[b.w]:{[b.s]:from}}})});memo=null;V.draft=null;go('ex-'+n);
+  toast(msg,()=>{V.tried=tr;put(k,{swap:{[b.w]:{[b.s]:was||from}}});memo=null;V.draft=null;go('ex-'+from)})}
 const act={
   suset(b){su={...su,[b.f]:b.f==='days'?+b.v:b.v};draw()},
   sudone(){const o=doc('plan'),was=first?null:{preset:plan().preset,days:plan().days,eq:o.eq,lvl:o.lvl,unit:plan().unit,bunit:plan().bunit,prev:o.prev||{days:[]}},n={eq:su.eq,lvl:su.lvl,unit:su.unit,bunit:su.bunit,preset:su.days};
@@ -976,8 +992,13 @@ const act={
   short(b){const k='d-'+today(),n=doc(k).short?.[b.v]?0:1;put(k,{date:today(),short:{[b.v]:n}});memo=null;draw();toast(n?'Short version: the main lifts only':'Back to the full workout')},
   finish(b){const k='d-'+today();put(k,{date:today(),end:{[b.v]:b.w?Date.now():0}});V.timer=0;memo=null;draw();float();scrollTo(0,0)},
   extra(){V.more=route()[1]+(V.date||today());draw()},
-  busy(b){const k='d-'+today(),from=route()[1],was=doc(k).swap?.[b.w]?.[b.s]||'',tr=V.tried;V.tried=[...tr,from];put(k,{date:today(),swap:{[b.w]:{[b.s]:b.v}}});memo=null;V.draft=null;go('ex-'+b.v);scrollTo(0,0);toast('Do this one instead today',()=>{V.tried=tr;put(k,{swap:{[b.w]:{[b.s]:was||from}}});memo=null;V.draft=null;go('ex-'+from)})},
-  skip(b){V.skip=[...V.skip.filter(x=>x!==b.v),b.v];draw()},
+  ask(b){V.ask=V.ask===b.v?'':b.v;draw();$('ask')?.scrollIntoView({block:'center'})},
+  busy(b){swapTo(b,b.v,'Swapped for today');scrollTo(0,0)},
+  putback(b){const k='d-'+today(),id=b.v,l=doc(k).logs?.[id],slot=b.w&&b.s!==''&&b.s!=null&&b.s!=='null';
+    if(plan().avoid[id])put('plan',{avoid:{[id]:0}});
+    put(k,{date:today(),left:{[id]:''},...(slot&&{swap:{[b.w]:{[b.s]:id}},was:{[b.w]:{[b.s]:id}},...(l?.sets?.length&&l.w===''&&{logs:{[id]:{w:b.w}}})})});
+    V.tried=V.tried.filter(x=>x!==id);V.ask='';memo=null;V.draft=null;const[r]=route();if(r==='ex'&&slot)go('ex-'+id);else draw();toast(E(id).name+' is back')},
+  skip(b){const was=V.skip;V.skip=[...was.filter(x=>x!==b.v),b.v];draw();toast('Moved to later',()=>{V.skip=was;draw()})},
   bump(b){read();const f=b.f,v=num(V.draft[f])||0,e=E(route()[1]);V.draft[f]=f==='w'&&e.db&&U()==='lb'?String(+b.v>0?RACK.find(x=>x>v)||v+5:[...RACK].reverse().find(x=>x<v)||0):String(Math.max(0,Math.round((v+ +b.v)*100)/100));$(f).value=V.draft[f];if($('sides'))$('sides').textContent=sides(V.draft.w)},
   edit(b){const[,id]=route(),s=setsOn(id,V.date||today());if(b.v===''){V.edit=null;V.draft=null}else{V.edit=+b.v;const x=s[V.edit];V.draft={k:id+(V.date||today()),w:String(out(x.w)),r:String(E(id).min?Math.round(x.r/6)/10:x.r),t:x.t}}draw()},
   del(b){const[,id]=route(),date=V.date||today(),s=setsOn(id,date);V.edit=null;V.draft=null;saveSets(id,date,s.filter((_,j)=>j!==+b.v));draw();toast('Set deleted',()=>{saveSets(id,date,s);draw()})},
@@ -991,7 +1012,9 @@ const act={
     draw();const v=e.timed?r:x.w;if(!ed&&bst!=null&&v>bst&&had<=bst&&e.mus!=='Stretch')toast('New best: '+(e.timed?tf(r):wt(x.w)));else if(!ed&&t&&r<t){const d=nextSet(e,{},x);toast(inn(+d.w)<x.w-.01?`${r} of ${t}. Good effort. Next set is set to ${d.w} ${U()}.`:`${r} of ${t}. Take a longer rest, then go again.`)}float()},
   feel(b){const id=route()[1],d=V.date||today();put('d-'+d,{logs:{[id]:{feel:b.v}}});draw()},
   work(){read();const e=E(route()[1]),s=Math.round(num(V.draft.r)*(e.min?60:1));if(s>0)startT(s,'work')},
-  hurt(b){const id=b.v,was=plan().avoid[id]||0,had=setsOn(id,today()).length;put('plan',{avoid:{[id]:1}});memo=null;V.draft=null;const n=had?null:current().day?.ex.find(x=>String(x.slot)===b.w);go(n&&n.id!==id?'ex-'+n.id:'today');toast(n&&n.id!==id?`Left out. Try ${E(n.id).name.toLowerCase()} instead.`:'Left out from now on.',()=>{put('plan',{avoid:{[id]:was}});memo=null;V.draft=null;go('ex-'+id)})},
+  hurt(b){const id=b.v,k='d-'+today(),was=plan().avoid[id]||0,had=setsOn(id,today()).length,d=current().day,pin=b.w!==''&&d?doc(k).swap?.[d.id]?.[b.w]:'',free=!had&&pin===id;V.ask='';put('plan',{avoid:{[id]:1}});
+    if(d?.ex.some(x=>x.id===id))put(k,{date:today(),left:{[id]:{d:d.id,s:b.w}},...(free&&{swap:{[d.id]:{[b.w]:''}}})});
+    memo=null;V.draft=null;const n=had?null:current().day?.ex.find(x=>String(x.slot)===b.w);go(n&&n.id!==id?'ex-'+n.id:'today');toast(n&&n.id!==id?`Left out. Try ${E(n.id).name.toLowerCase()} instead.`:'Left out from now on.',()=>{put('plan',{avoid:{[id]:was}});put(k,{left:{[id]:''},...(free&&{swap:{[d.id]:{[b.w]:id}}})});memo=null;V.draft=null;go('ex-'+id)})},
   unhurt(b){put('plan',{avoid:{[b.v]:0}});draw()},
   plus(){unlock();V.timer=Math.max(V.timer,Date.now())+30000;V.tt=(V.tt||0)+30;cs=null;float()},
   stop(){V.timer=0;if(!V.flow)awake(false);float()},
@@ -1027,7 +1050,7 @@ document.addEventListener('change',ev=>{const t=ev.target,c=t.dataset.c;
   else if(t.id==='unit'){put('plan',{unit:t.value});V.draft=null;draw()}
   else if(t.id==='bunit'){put('plan',{bunit:t.value});draw()}
   else if(t.id==='rest')put('plan',{rest:+t.value,ra:1});
-  else if(t.id==='swap'){if(t.value){const n=t.value,o=t.dataset,k='d-'+today(),was=doc(k).swap?.[o.w]?.[o.s]||'',from=route()[1];put(k,{date:today(),swap:{[o.w]:{[o.s]:n}}});memo=null;V.draft=null;t.blur();go('ex-'+n);toast('Swapped for today',()=>{put(k,{swap:{[o.w]:{[o.s]:was||from}}});memo=null;V.draft=null;go('ex-'+from)})}}
+  else if(t.id==='swap'){if(t.value){const n=t.value,o={...t.dataset};t.blur();swapTo(o,n,'Swapped for today')}}
   else if(c==='alt'){if(t.value){const v=t.value;t.blur();editDays(d=>{const x=d[t.dataset.d].ex[t.dataset.x];x.alt=[...(x.alt||[]),v]})}}
   else if(c==='add'){if(t.value==='+'){V.adding=+t.dataset.d;draw();$('cn').focus()}else if(t.value){const e=E(t.value),v=t.value;editDays(d=>d[t.dataset.d].ex.push({id:v,sets:3,lo:e.timed?30:8,hi:e.timed?60:12}))}}
   else if(c){const v=c==='name'?t.value.trim()||'Workout':Math.round(num(t.value));
@@ -1039,7 +1062,7 @@ document.addEventListener('change',ev=>{const t=ev.target,c=t.dataset.c;
 });
 document.addEventListener('change',async ev=>{const t=ev.target;if(t.id==='bf'&&t.files[0]){if(!canPlan()){toast('Still loading your saved log. Try again in a moment.');return}const x=await t.files[0].text();t.blur();restore(x)}});
 document.addEventListener('focusout',ev=>{const t=ev.target;if(t.id==='pd'&&/^\d{4}-\d\d-\d\d$/.test(t.value)&&t.value<=today()&&t.value>'2000')act.hist({v:t.dataset.e,w:t.value})});
-addEventListener('hashchange',draw);
+addEventListener('hashchange',()=>{V.ask='';draw()});
 let dayNow=today();document.addEventListener('visibilitychange',()=>{if(!document.hidden){flushAll();if(dayNow!==today()){dayNow=today();V.sel=null;V.skip=[];if(!typing())draw()}}});
 let rw=innerWidth;addEventListener('resize',()=>{if(rw!==innerWidth){rw=innerWidth;paint()}});
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({...V,toast:null}));
